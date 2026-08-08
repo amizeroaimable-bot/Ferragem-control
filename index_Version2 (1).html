@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TALHO XAI-XAI - Carrinho</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            talhoGreen: '#064e3b',
+            talhoRed: '#7f1d1d',
+            talhoGold: '#d97706'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Pequena melhoria visual para o link pular conteúdo */
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: 1rem;
+      background: white;
+      color: #064e3b;
+      padding: .25rem .5rem;
+      border-radius: 0.25rem;
+      transform: translateY(-120%);
+      transition: transform .15s ease-out;
+      z-index: 60;
+    }
+    .skip-link:focus {
+      transform: translateY(0);
+      outline: 3px solid #d97706;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- Skip link para acessibilidade -->
+  <a href="#main-content" class="skip-link" id="skip-link">Pular para o conteúdo</a>
+
+  <!-- Cabeçalho fixo -->
+  <header class="fixed top-0 left-0 w-full bg-talhoGreen text-white shadow-md z-50">
+    <div class="max-w-6xl mx-auto flex items-center justify-between p-4">
+      <div class="flex items-center space-x-3">
+        <img src="logo.png" alt="Logotipo do Talho Xai-Xai" class="h-10 w-10 rounded-full border-2 border-talhoGold">
+        <span class="text-xl font-bold">TALHO XAI-XAI</span>
+      </div>
+
+      <div class="flex items-center space-x-4">
+        <nav class="space-x-4 hidden md:block" aria-label="Navegação principal">
+          <a href="#product-list" class="hover:text-talhoGold focus:outline-none focus:ring-2 focus:ring-talhoGold rounded px-1">Produtos</a>
+          <a href="#cart" class="hover:text-talhoGold focus:outline-none focus:ring-2 focus:ring-talhoGold rounded px-1">Carrinho</a>
+        </nav>
+
+        <!-- Seletor de idioma para i18n -->
+        <label for="locale-select" class="sr-only">Idioma</label>
+        <select id="locale-select" class="bg-white text-talhoGreen rounded px-2 py-1" aria-label="Selecionar idioma">
+          <option value="pt">Português (pt)</option>
+          <option value="en">English (en)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo principal -->
+  <main id="main-content" class="pt-20 p-4" tabindex="-1" role="main" aria-labelledby="page-title">
+    <div class="max-w-6xl mx-auto bg-white shadow-lg rounded-lg p-6">
+      <h1 id="page-title" class="sr-only">Talho Xai-Xai - Carrinho</h1>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+        <!-- Coluna de Produtos -->
+        <section aria-labelledby="products-title">
+          <div class="flex items-center justify-between">
+            <h2 id="products-title" class="text-2xl font-bold text-talhoGreen mb-4">Nossos Produtos</h2>
+            <button id="add-product-btn" type="button"
+              class="ml-4 px-3 py-1 bg-talhoGold text-white rounded hover:bg-yellow-600 focus:outline-none focus:ring-2 focus:ring-talhoGold">
+              Adicionar Novo Produto
+            </button>
+          </div>
+
+          <div id="product-list" class="space-y-4" aria-live="polite" aria-label="Lista de produtos"></div>
+        </section>
+
+        <!-- Coluna do Carrinho -->
+        <aside aria-labelledby="cart-title">
+          <h2 id="cart-title" class="text-2xl font-bold text-talhoRed mb-4">Seu Carrinho</h2>
+
+          <label for="customer-name" class="block text-gray-700 font-medium">Nome do Cliente:</label>
+          <input type="text" id="customer-name" placeholder="Digite seu nome aqui"
+            class="w-full border border-gray-300 rounded px-3 py-2 mt-2 mb-4 focus:outline-none focus:ring-2 focus:ring-talhoGreen" />
+
+          <ul id="cart" class="space-y-2" aria-label="Itens no carrinho"></ul>
+
+          <p class="text-lg font-semibold mt-4">Total: <span id="total" class="text-talhoGreen">0 MT</span></p>
+
+          <div class="mt-4 flex space-x-3">
+            <button id="confirm-order-btn" type="button"
+              class="flex-1 px-4 py-2 bg-talhoRed text-white rounded hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-talhoRed">
+              Confirmar Pedido
+            </button>
+            <button id="clear-cart-btn" type="button"
+              class="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400">
+              Limpar Carrinho
+            </button>
+          </div>
+
+          <!-- Região para feedback por leitor de tela -->
+          <div id="cart-status" class="sr-only" aria-live="polite"></div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // --- Internacionalização / textos ---
+    const i18n = {
+      pt: {
+        addProductPromptName: "Nome do produto:",
+        addProductPromptPrice: "Preço do produto (MT):",
+        changePricePrompt: "Novo preço (MT):",
+        confirmRemoveProduct: "Tem certeza que deseja remover este produto?",
+        quantityLabel: "Quantidade para",
+        add: "Adicionar",
+        change: "Alterar",
+        remove: "Remover",
+        total: "Total",
+        emptyCart: "Seu carrinho está vazio.",
+        enterName: "Por favor, escreva o seu nome antes de confirmar o pedido.",
+        namePlaceholder: "Digite seu nome aqui",
+        confirmOrderTitle: "Pedido de",
+        productAdded: "Produto adicionado ao carrinho",
+        cartCleared: "Carrinho limpo"
+      },
+      en: {
+        addProductPromptName: "Product name:",
+        addProductPromptPrice: "Product price (MT):",
+        changePricePrompt: "New price (MT):",
+        confirmRemoveProduct: "Are you sure you want to remove this product?",
+        quantityLabel: "Quantity for",
+        add: "Add",
+        change: "Change",
+        remove: "Remove",
+        total: "Total",
+        emptyCart: "Your cart is empty.",
+        enterName: "Please enter your name before confirming the order.",
+        namePlaceholder: "Enter your name here",
+        confirmOrderTitle: "Order from",
+        productAdded: "Product added to cart",
+        cartCleared: "Cart cleared"
+      }
+    };
+
+    // --- Estado e persistência ---
+    const storageKeys = {
+      products: "tx_products_v1",
+      cart: "tx_cart_v1"
+    };
+
+    let locale = navigator.language && navigator.language.startsWith("en") ? "en" : "pt";
+    const localeSelect = document.getElementById("locale-select");
+    localeSelect.value = locale;
+
+    // Formatador de números (grupo de milhares) + sufixo MT
+    function formatPrice(value) {
+      const formatter = new Intl.NumberFormat(locale === "pt" ? "pt-MZ" : locale, { maximumFractionDigits: 0 });
+      return `${formatter.format(Math.round(value))} MT`;
+    }
+
+    // Produtos iniciais
+    let products = JSON.parse(localStorage.getItem(storageKeys.products)) || [
+      { name: "Peixe 18 - 30kg", price: 6050 },
+      { name: "Lâmina 18 - 10kg", price: 2050 }
+    ];
+
+    // Carrinho: array de { name, price, quantity }
+    let cart = JSON.parse(localStorage.getItem(storageKeys.cart)) || [];
+
+    // Recalculamos total sempre a partir do cart (fonte da verdade)
+    function calculateTotal() {
+      return cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    }
+
+    // Salva estado
+    function saveState() {
+      localStorage.setItem(storageKeys.products, JSON.stringify(products));
+      localStorage.setItem(storageKeys.cart, JSON.stringify(cart));
+    }
+
+    // --- RENDERIZAÇÃO ---
+    const productListEl = document.getElementById("product-list");
+    const cartEl = document.getElementById("cart");
+    const totalEl = document.getElementById("total");
+    const cartStatus = document.getElementById("cart-status");
+    const addProductBtn = document.getElementById("add-product-btn");
+    const confirmOrderBtn = document.getElementById("confirm-order-btn");
+    const clearCartBtn = document.getElementById("clear-cart-btn");
+    const customerNameEl = document.getElementById("customer-name");
+
+    function renderProducts() {
+      productListEl.innerHTML = "";
+
+      products.forEach((product, index) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex flex-col md:flex-row justify-between items-start md:items-center border p-4 rounded shadow-sm";
+
+        // Left: nome e preço
+        const left = document.createElement("div");
+        left.className = "mb-2 md:mb-0";
+        const nameP = document.createElement("p");
+        nameP.className = "text-gray-800 font-medium";
+        nameP.textContent = product.name;
+        const priceSpan = document.createElement("div");
+        priceSpan.className = "text-talhoGold font-semibold";
+        priceSpan.textContent = formatPrice(product.price);
+        left.appendChild(nameP);
+        left.appendChild(priceSpan);
+
+        // Right: controles (quantidade + botões)
+        const right = document.createElement("div");
+        right.className = "space-x-2 flex items-center";
+
+        const qtyLabel = document.createElement("label");
+        qtyLabel.className = "sr-only";
+        qtyLabel.textContent = `${i18n[locale].quantityLabel} ${product.name}`;
+
+        const qtyInput = document.createElement("input");
+        qtyInput.type = "number";
+        qtyInput.min = "1";
+        qtyInput.value = "1";
+        qtyInput.className = "w-20 px-2 py-1 border rounded";
+        qtyInput.setAttribute("aria-label", `${i18n[locale].quantityLabel} ${product.name}`);
+        qtyInput.dataset.productIndex = index;
+
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "px-3 py-1 bg-talhoGreen text-white rounded hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-talhoGreen";
+        addBtn.textContent = i18n[locale].add;
+        addBtn.dataset.action = "add-to-cart";
+        addBtn.dataset.productIndex = index;
+
+        const changeBtn = document.createElement("button");
+        changeBtn.type = "button";
+        changeBtn.className = "px-3 py-1 bg-talhoGold text-white rounded hover:bg-yellow-600 focus:outline-none focus:ring-2 focus:ring-talhoGold";
+        changeBtn.textContent = i18n[locale].change;
+        changeBtn.dataset.action = "change-price";
+        changeBtn.dataset.productIndex = index;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "px-3 py-1 bg-talhoRed text-white rounded hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-talhoRed";
+        removeBtn.textContent = i18n[locale].remove;
+        removeBtn.dataset.action = "remove-product";
+        removeBtn.dataset.productIndex = index;
+        removeBtn.setAttribute("aria-label", `${i18n[locale].remove} ${product.name}`);
+
+        right.appendChild(qtyLabel);
+        right.appendChild(qtyInput);
+        right.appendChild(addBtn);
+        right.appendChild(changeBtn);
+        right.appendChild(removeBtn);
+
+        wrapper.appendChild(left);
+        wrapper.appendChild(right);
+        productListEl.appendChild(wrapper);
+      });
+    }
+
+    function renderCart() {
+      cartEl.innerHTML = "";
+
+      if (cart.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "text-gray-600";
+        empty.textContent = i18n[locale].emptyCart;
+        cartEl.appendChild(empty);
+      } else {
+        cart.forEach((item, idx) => {
+          const li = document.createElement("li");
+          li.className = "flex justify-between items-center border-b py-2";
+
+          const left = document.createElement("div");
+          left.className = "flex-1";
+          const name = document.createElement("div");
+          name.className = "font-medium text-gray-800";
+          name.textContent = item.name;
+          const subtotal = document.createElement("div");
+          subtotal.className = "text-gray-600";
+          subtotal.textContent = formatPrice(item.price * item.quantity);
+          left.appendChild(name);
+          left.appendChild(subtotal);
+
+          const right = document.createElement("div");
+          right.className = "flex items-center space-x-2";
+
+          const decBtn = document.createElement("button");
+          decBtn.type = "button";
+          decBtn.className = "px-2 py-1 bg-gray-200 rounded focus:outline-none focus:ring-2";
+          decBtn.textContent = "-";
+          decBtn.ariaLabel = `Diminuir quantidade de ${item.name}`;
+          decBtn.dataset.action = "decrease";
+          decBtn.dataset.index = idx;
+
+          const qtyInput = document.createElement("input");
+          qtyInput.type = "number";
+          qtyInput.min = "1";
+          qtyInput.value = String(item.quantity);
+          qtyInput.className = "w-16 px-2 py-1 border rounded text-center";
+          qtyInput.setAttribute("aria-label", `Quantidade de ${item.name}`);
+          qtyInput.dataset.index = idx;
+
+          const incBtn = document.createElement("button");
+          incBtn.type = "button";
+          incBtn.className = "px-2 py-1 bg-gray-200 rounded focus:outline-none focus:ring-2";
+          incBtn.textContent = "+";
+          incBtn.dataset.action = "increase";
+          incBtn.dataset.index = idx;
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "px-3 py-1 bg-talhoRed text-white rounded hover:bg-red-700 focus:outline-none focus:ring-2";
+          removeBtn.textContent = i18n[locale].remove;
+          removeBtn.dataset.action = "remove";
+          removeBtn.dataset.index = idx;
+          removeBtn.setAttribute("aria-label", `${i18n[locale].remove} ${item.name}`);
+
+          right.appendChild(decBtn);
+          right.appendChild(qtyInput);
+          right.appendChild(incBtn);
+          right.appendChild(removeBtn);
+
+          li.appendChild(left);
+          li.appendChild(right);
+          cartEl.appendChild(li);
+        });
+      }
+
+      const total = calculateTotal();
+      totalEl.textContent = formatPrice(total);
+      cartStatus.textContent = `${cart.length} ${cart.length === 1 ? 'item' : 'items'}, ${formatPrice(total)}`;
+      saveState();
+    }
+
+    // --- AÇÕES ---
+    function addToCartByIndex(productIndex, qty) {
+      const product = products[productIndex];
+      if (!product) return;
+      const quantity = Math.max(1, Math.floor(Number(qty) || 1));
+      const existing = cart.find(i => i.name === product.name && i.price === product.price);
+      if (existing) {
+        existing.quantity += quantity;
+      } else {
+        cart.push({ name: product.name, price: product.price, quantity });
+      }
+      renderCart();
+      cartStatus.focus?.();
+      cartStatus.textContent = i18n[locale].productAdded;
+    }
+
+    function changePrice(index) {
+      const promptText = i18n[locale].changePricePrompt;
+      const value = prompt(promptText, String(products[index].price));
+      const newPrice = parseFloat(value);
+      if (!isNaN(newPrice) && newPrice > 0) {
+        products[index].price = newPrice;
+        // Atualizar também itens no carrinho que têm o mesmo nome (decisão simples)
+        cart.forEach(item => {
+          if (item.name === products[index].name) {
+            item.price = newPrice;
+          }
+        });
+        renderProducts();
+        renderCart();
+      }
+    }
+
+    function removeProduct(index) {
+      const ok = confirm(i18n[locale].confirmRemoveProduct);
+      if (!ok) return;
+      products.splice(index, 1);
+      renderProducts();
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+      cartStatus.textContent = i18n[locale].cartCleared;
+    }
+
+    function confirmOrder() {
+      const customerName = customerNameEl.value.trim();
+      if (!customerName) {
+        alert(i18n[locale].enterName);
+        customerNameEl.focus();
+        return;
+      }
+      if (cart.length === 0) {
+        alert(i18n[locale].emptyCart);
+        return;
+      }
+
+      let message = `${i18n[locale].confirmOrderTitle} ${customerName}:\n`;
+      cart.forEach(item => {
+        message += `• ${item.name} x${item.quantity} - ${formatPrice(item.price * item.quantity)}\n`;
+      });
+      message += `${i18n[locale].total}: ${formatPrice(calculateTotal())}`;
+
+      const phone = "258874555159";
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      window.open(url, "_blank");
+    }
+
+    // --- EVENT LISTENERS (delegation) ---
+    // Produtos: delegação para add, change price, remove; também escutamos inputs de quantidade
+    productListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const index = Number(btn.dataset.productIndex);
+      if (action === "add-to-cart") {
+        // encontrar o input de quantidade adjacente
+        const wrapper = btn.closest("div");
+        const qtyInput = wrapper?.querySelector("input[type='number']");
+        const qty = qtyInput ? Number(qtyInput.value) : 1;
+        addToCartByIndex(index, qty);
+      } else if (action === "change-price") {
+        changePrice(index);
+      } else if (action === "remove-product") {
+        removeProduct(index);
+      }
+    });
+
+    // Captura Enter em um campo de quantidade nos produtos (para adicionar pelo Enter)
+    productListEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const target = e.target;
+        if (target && target.matches("input[type='number']")) {
+          const idx = Number(target.dataset.productIndex);
+          addToCartByIndex(idx, Number(target.value));
+        }
+      }
+    });
+
+    // Carrinho: delegação para incrementar, decrementar, remover e atualizar quantidade
+    cartEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = Number(btn.dataset.index);
+      if (Number.isNaN(idx)) return;
+      if (action === "increase") {
+        cart[idx].quantity += 1;
+        renderCart();
+      } else if (action === "decrease") {
+        cart[idx].quantity = Math.max(1, cart[idx].quantity - 1);
+        renderCart();
+      } else if (action === "remove") {
+        const ok = confirm(i18n[locale].confirmRemoveProduct);
+        if (ok) {
+          cart.splice(idx, 1);
+          renderCart();
+        }
+      }
+    });
+
+    // Atualizar quantidade via input
+    cartEl.addEventListener("change", (e) => {
+      const input = e.target;
+      if (!input || !input.matches("input[type='number']")) return;
+      const idx = Number(input.dataset.index);
+      if (Number.isNaN(idx)) return;
+      const val = Math.max(1, Math.floor(Number(input.value) || 1));
+      cart[idx].quantity = val;
+      renderCart();
+    });
+
+    // Botões auxiliares
+    addProductBtn.addEventListener("click", () => {
+      const name = prompt(i18n[locale].addProductPromptName);
+      if (!name) return;
+      const priceRaw = prompt(i18n[locale].addProductPromptPrice, "0");
+      const price = parseFloat(priceRaw);
+      if (!isNaN(price) && price > 0) {
+        products.push({ name, price });
+        renderProducts();
+        renderCart();
+      } else {
+        alert("Preço inválido");
+      }
+    });
+
+    confirmOrderBtn.addEventListener("click", confirmOrder);
+    clearCartBtn.addEventListener("click", () => {
+      if (confirm("Tem certeza que deseja limpar o carrinho?")) clearCart();
+    });
+
+    // Seletor de idioma (i18n)
+    localeSelect.addEventListener("change", (e) => {
+      locale = e.target.value;
+      // atualizar placeholders e labels simples
+      customerNameEl.placeholder = i18n[locale].namePlaceholder;
+      renderProducts();
+      renderCart();
+    });
+
+    // Inicialização
+    function init() {
+      // fallback locale
+      locale = localeSelect.value || locale;
+      customerNameEl.placeholder = i18n[locale].namePlaceholder;
+      renderProducts();
+      renderCart();
+
+      // Permitir pular direto para o main com foco
+      const skip = document.getElementById("skip-link");
+      skip.addEventListener("click", (e) => {
+        const main = document.getElementById("main-content");
+        main.focus();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

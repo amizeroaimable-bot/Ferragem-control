@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a1a"/>
+<title>POS TALHO XAI-XAI</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+body { background: #111; color: #fff; }
+.header { background: #c00; padding: 15px; text-align: center; font-weight: bold; position: relative; }
+.btn-sair { position: absolute; right: 10px; top: 10px; background: #500; border: none; color: #fff; padding: 5px 10px; border-radius: 5px; }
+.produtos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; }
+.btn-prod { background: #333; border: 2px solid #555; color: #fff; padding: 20px 10px; font-size: 16px; border-radius: 8px; }
+.btn-prod:active { background: #c00; }
+.carrinho { background: #222; margin: 10px; padding: 15px; border-radius: 8px; min-height: 150px; }
+.item { display: flex; justify-content: space-between; margin: 8px 0; }
+.total { font-size: 24px; text-align: right; margin: 15px 0; color: #0f0; }
+.acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; }
+.btn-acao { padding: 15px; font-size: 18px; border: none; border-radius: 8px; font-weight: bold; }
+.finalizar { background: #0a0; color: #fff; }
+.limpar { background: #a00; color: #fff; }
+.relatorio { background: #006; color: #fff; }
+#login { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 999; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+#login input { padding: 15px; font-size: 20px; margin: 10px; width: 80%; text-align: center; border-radius: 8px; border: none; }
+#login button { padding: 15px 30px; font-size: 18px; background: #c00; color: #fff; border: none; border-radius: 8px; font-weight: bold; }
+#app { display: none; }
+</style>
+</head>
+<body>
+
+<div id="login">
+<h2 style="margin-bottom:20px;">POS TALHO XAI-XAI</h2>
+<input type="password" id="senha" placeholder="Digite a senha" maxlength="10">
+<!-- login button removed -->
+<p style="margin-top:20px; color:#666; font-size:12px;">Senha padrão: 1234</p>
+</div>
+
+<div id="app">
+<div class="header">POS TALHO XAI-XAI - OFFLINE
+<button class="btn-sair" onclick="sair()">Sair</button>
+</div>
+
+<div class="produtos">
+<button class="btn-prod" onclick="add('Alcatra', 85)">Alcatra<br>85 MT/kg</button>
+<button class="btn-prod" onclick="add('Maminha', 90)">Maminha<br>90 MT/kg</button>
+<button class="btn-prod" onclick="add('Fraldinha', 75)">Fraldinha<br>75 MT/kg</button>
+<button class="btn-prod" onclick="add('Linguiça', 45)">Linguiça<br>45 MT/kg</button>
+</div>
+
+<div class="carrinho" id="carrinho">
+<strong>CARRINHO:</strong><br>
+<div id="itens"></div>
+<div class="total">Total: <span id="total">0</span> MT</div>
+</div>
+
+<div class="acoes">
+<button class="btn-acao finalizar" onclick="finalizar()">FINALIZAR VENDA</button>
+<button class="btn-acao limpar" onclick="limpar()">CANCELAR</button>
+</div>
+<div class="acoes">
+<button class="btn-acao relatorio" onclick="verRelatorio()">RELATÓRIO DO DIA</button>
+<button class="btn-acao" onclick="trocarSenha()" style="background:#550">TROCAR SENHA</button>
+</div>
+
+<script>
+let carrinho = [];
+let total = 0;
+let vendas = JSON.parse(localStorage.getItem('vendas') || '[]');
+let SENHA = localStorage.getItem('senhaPOS') || '1234';
+
+// LOGIN
+function entrar() {
+let s = document.getElementById('senha').value;
+if(s === SENHA) {
+document.getElementById('login').style.display = 'none';
+document.getElementById('app').style.display = 'block';
+sessionStorage.setItem('logado', 'sim');
+} else {
+alert('Senha incorreta!');
+document.getElementById('senha').value = '';
+}
+}
+
+function sair() {
+sessionStorage.removeItem('logado');
+document.getElementById('login').style.display = 'flex';
+document.getElementById('app').style.display = 'none';
+document.getElementById('senha').value = '';
+}
+
+function trocarSenha() {
+let nova = prompt('Digite a nova senha:', SENHA);
+if(nova && nova.length >= 4) {
+SENHA = nova;
+localStorage.setItem('senhaPOS', SENHA);
+alert('Senha alterada com sucesso!');
+} else {
+alert('Senha deve ter no mínimo 4 dígitos');
+}
+}
+
+// Checa se já tá logado
+if(sessionStorage.getItem('logado') === 'sim') {
+document.getElementById('login').style.display = 'none';
+document.getElementById('app').style.display = 'block';
+}
+
+// FUNÇÕES DO POS
+function add(nome, preco) {
+let kg = prompt(`Quantos KG de ${nome}?`, "1");
+if(kg && !isNaN(kg)) {
+kg = parseFloat(kg);
+let valor = preco * kg;
+carrinho.push({nome, kg, valor});
+atualizaCarrinho();
+}
+}
+
+function atualizaCarrinho() {
+let html = '';
+total = 0;
+carrinho.forEach((item, i) => {
+html += `<div class="item">${item.kg}kg ${item.nome} - ${item.valor.toFixed(2)} MT <button onclick="remove(${i})">X</button></div>`;
+total += item.valor;
+});
+document.getElementById('itens').innerHTML = html;
+document.getElementById('total').innerText = total.toFixed(2);
+}
+
+function remove(i) {
+carrinho.splice(i,1);
+atualizaCarrinho();
+}
+
+function limpar() {
+carrinho = [];
+atualizaCarrinho();
+}
+
+function finalizar() {
+if(carrinho.length==0) return alert('Carrinho vazio');
+let pago = prompt(`Total: ${total.toFixed(2)} MT\nValor pago pelo cliente:`);
+if(pago && !isNaN(pago)) {
+let troco = parseFloat(pago) - total;
+alert(`Troco: ${troco.toFixed(2)} MT`);
+vendas.push({data: new Date().toLocaleString(), itens: [...carrinho], total, pago: parseFloat(pago)});
+localStorage.setItem('vendas', JSON.stringify(vendas));
+limpar();
+}
+}
+
+function verRelatorio() {
+let hoje = new Date().toLocaleDateString();
+let vendasHoje = vendas.filter(v => v.data.includes(hoje));
+let totalDia = vendasHoje.reduce((sum, v) => sum + v.total, 0);
+alert(`RELATÓRIO ${hoje}\nVendas: ${vendasHoje.length}\nFaturado: ${totalDia.toFixed(2)} MT\nTicket Médio: ${(totalDia/vendasHoje.length || 0).toFixed(2)} MT`);
+}
+
+// PWA - Funciona Offline
+if ('serviceWorker' in navigator) {
+navigator.serviceWorker.register(URL.createObjectURL(new Blob([`
+self.addEventListener('install', e => { e.waitUntil(caches.open('pos').then(c => c.add(location.href))) });
+self.addEventListener('fetch', e => { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))) });
+`], {type:'text/javascript'})));
+}
+</script>
+</body>
+</html>

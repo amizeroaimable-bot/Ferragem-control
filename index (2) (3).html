@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1a1a1a">
+<title>POS TALHO XAI-XAI</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:Arial, sans-serif; }
+  body { background:#111; color:#fff; min-height:100vh; padding-bottom:24px; }
+  .header { background:#c00; padding:15px; text-align:center; font-weight:bold; position:relative; }
+  .btn-sair { position:absolute; right:10px; top:10px; background:#500; border:none; color:#fff; padding:6px 10px; border-radius:6px; }
+  .container { max-width:980px; margin:14px auto; padding:0 12px; }
+  .produtos { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-top:12px; }
+  .btn-prod { background:#222; border:2px solid #444; color:#fff; padding:18px 10px; font-size:16px; border-radius:8px; cursor:pointer; text-align:center; }
+  .btn-prod:active { transform:translateY(1px); }
+  .carrinho { background:#222; margin:12px 0; padding:15px; border-radius:8px; min-height:120px; }
+  .item { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; }
+  .total { font-size:20px; text-align:right; margin:10px 0; color:#0f0; }
+  .acoes { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-top:10px; }
+  .btn-acao { padding:12px; font-size:16px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; }
+  .finalizar { background:#0a0; color:#fff; }
+  .limpar { background:#a00; color:#fff; }
+  .relatorio { background:#006; color:#fff; }
+  .small { font-size:13px; color:#bbb; margin-top:6px; }
+  #login { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:9999; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:20px; }
+  #login input { padding:14px; font-size:18px; margin:8px 0; width:90%; text-align:center; border-radius:8px; border:none; }
+  #login button { padding:12px 24px; font-size:16px; background:#c00; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer; }
+  .sr-only { position:absolute; left:-10000px; top:auto; width:1px; height:1px; overflow:hidden; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .export { background:#444; color:#fff; padding:8px 10px; border-radius:6px; border:none; cursor:pointer; }
+  button[disabled] { opacity:0.5; cursor:not-allowed; }
+  @media (max-width:520px) { .btn-prod { padding:12px 8px; font-size:14px; } }
+</style>
+</head>
+<body>
+<div id="login" role="dialog" aria-labelledby="login-title" aria-modal="true">
+  <h2 id="login-title" style="margin-bottom:14px;">POS TALHO XAI-XAI</h2>
+  <label for="senha" class="sr-only">Senha</label>
+  <input id="senha" type="password" inputmode="numeric" maxlength="10" placeholder="Digite o PIN (mínimo 4 dígitos)" aria-label="Senha">
+  <div style="display:flex;gap:8px; width:90%; justify-content:center;">
+    <button id="btnEntrar">ENTRAR</button>
+    <button id="btnTrocar" style="background:#550;color:#fff;border:none;padding:12px;border-radius:8px;">TROCAR PIN</button>
+  </div>
+  <p class="small">PIN padrão: 1234 (recomende alterar)</p>
+</div>
+
+<div id="app" style="display:none;">
+  <div class="header">POS TALHO XAI-XAI - OFFLINE
+    <button class="btn-sair" id="btnSair" aria-label="Sair">Sair</button>
+  </div>
+
+  <main class="container" role="main">
+    <section aria-labelledby="produtos-title">
+      <h3 id="produtos-title" class="small">Produtos</h3>
+      <div class="produtos" id="produtos"></div>
+    </section>
+
+    <section aria-labelledby="carrinho-title">
+      <h3 id="carrinho-title" class="small" style="margin-top:12px;">Carrinho</h3>
+      <div class="carrinho" id="carrinho" aria-live="polite">
+        <strong id="carrinho-label">Itens:</strong>
+        <div id="itens" style="margin-top:8px;"></div>
+        <div class="total" id="total-label">Total: <span id="total">0.00</span> MT</div>
+      </div>
+    </section>
+
+    <div class="acoes">
+      <button class="btn-acao finalizar" id="btnFinalizar">FINALIZAR VENDA</button>
+      <button class="btn-acao limpar" id="btnLimpar">CANCELAR</button>
+      <button class="btn-acao relatorio" id="btnRelatorio">RELATÓRIO DO DIA</button>
+      <button class="btn-acao" id="btnExport" style="background:#444;color:#fff;">EXPORTAR VENDAS</button>
+    </div>
+
+    <div class="small" style="margin-top:10px;">
+      <span id="status" aria-live="polite">Offline PWA — dados locais</span>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* --------------------------
+   Config / Produtos
+   -------------------------- */
+const PRODUTOS = [
+  {nome:'Alcatra', preco:85},
+  {nome:'Maminha', preco:90},
+  {nome:'Fraldinha', preco:75},
+  {nome:'Linguiça', preco:45}
+];
+
+const CURRENCY_FMT = new Intl.NumberFormat('pt-PT', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+/* --------------------------
+   Utils: WebCrypto SHA-256
+   -------------------------- */
+async function hashPIN(pin) {
+  const enc = new TextEncoder().encode(pin);
+  const hash = await crypto.subtle.digest('SHA-256', enc);
+  return bufferToHex(hash);
+}
+function bufferToHex(buffer) {
+  const bytes = new Uint8Array(buffer);
+  return Array.from(bytes).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/* --------------------------
+   IndexedDB wrapper (vendas)
+   -------------------------- */
+const DB_NAME = 'pos-talhox';
+const DB_STORE = 'vendas';
+let dbPromise = null;
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) {
+        db.createObjectStore(DB_STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+  return dbPromise;
+}
+async function addVenda(venda) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    const store = tx.objectStore(DB_STORE);
+    store.add(venda).onsuccess = () => res(true);
+    tx.oncomplete = () => {};
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+async function getVendasByISODate(isoDate) {
+  const all = await getAllVendas();
+  return all.filter(v => v.data.startsWith(isoDate));
+}
+async function getAllVendas() {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const store = tx.objectStore(DB_STORE);
+    const req = store.getAll();
+    req.onsuccess = () => res(req.result || []);
+    req.onerror = e => rej(e.target.error);
+  });
+}
+
+/* --------------------------
+   Estado do app
+   -------------------------- */
+let carrinho = [];
+let total = 0;
+
+/* --------------------------
+   Rendering seguro (sem innerHTML)
+   -------------------------- */
+function renderProdutos() {
+  const wrap = document.getElementById('produtos');
+  wrap.innerHTML = ''; // only for container, elements created with textContent
+  PRODUTOS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-prod';
+    btn.type = 'button';
+    btn.addEventListener('click', () => promptAdd(p));
+    // build accessible content
+    const name = document.createElement('div');
+    name.textContent = p.nome;
+    const price = document.createElement('div');
+    price.textContent = `${p.preco} MT/kg`;
+    price.style.opacity = '0.9';
+    btn.appendChild(name);
+    btn.appendChild(price);
+    wrap.appendChild(btn);
+  });
+}
+
+function atualizaCarrinho() {
+  const itensCont = document.getElementById('itens');
+  itensCont.innerHTML = '';
+  total = 0;
+  carrinho.forEach((it, idx) => {
+    total += it.valor;
+    const row = document.createElement('div');
+    row.className = 'item';
+
+    const left = document.createElement('div');
+    left.textContent = `${it.kg}kg ${it.nome} - ${CURRENCY_FMT.format(it.valor)} MT`;
+    left.style.flex = '1';
+
+    const right = document.createElement('div');
+    const btnRem = document.createElement('button');
+    btnRem.textContent = 'X';
+    btnRem.title = 'Remover item';
+    btnRem.style.background = '#700';
+    btnRem.style.color = '#fff';
+    btnRem.style.border = 'none';
+    btnRem.style.padding = '6px 8px';
+    btnRem.style.borderRadius = '6px';
+    btnRem.addEventListener('click', () => {
+      removeItem(idx);
+    });
+    right.appendChild(btnRem);
+
+    row.appendChild(left);
+    row.appendChild(right);
+    itensCont.appendChild(row);
+  });
+  document.getElementById('total').textContent = CURRENCY_FMT.format(total);
+}
+
+function removeItem(i) {
+  carrinho.splice(i,1);
+  atualizaCarrinho();
+}
+
+/* --------------------------
+   Input / validações
+   -------------------------- */
+function promptAdd(prod) {
+  let kg = prompt(`Quantos KG de ${prod.nome}?`, "1");
+  if (kg === null) return;
+  kg = kg.replace(',', '.').trim();
+  if (kg === '' || isNaN(kg)) return alert('Quantidade inválida');
+  kg = parseFloat(kg);
+  if (kg <= 0 || kg > 1000) return alert('Quantidade fora de intervalo (0 - 1000)');
+  kg = Math.round(kg * 1000) / 1000; // 3 casas decimais
+  const valor = Math.round(prod.preco * kg * 100) / 100;
+  carrinho.push({ nome: prod.nome, kg, valor });
+  atualizaCarrinho();
+}
+
+async function finalizarVendaFlow() {
+  if (carrinho.length === 0) return alert('Carrinho vazio');
+  const pagoRaw = prompt(`Total: ${CURRENCY_FMT.format(total)} MT\nValor pago pelo cliente:`);
+  if (pagoRaw === null) return;
+  const pagoStr = pagoRaw.replace(',', '.').trim();
+  if (pagoStr === '' || isNaN(pagoStr)) return alert('Valor de pagamento inválido');
+  const pago = parseFloat(pagoStr);
+  if (pago < total) {
+    if (!confirm('Pagamento menor que total. Registrar como crédito?')) return;
+  }
+  const troco = Math.round((pago - total) * 100) / 100;
+  alert(`Troco: ${CURRENCY_FMT.format(troco)} MT`);
+
+  const venda = {
+    id: crypto.randomUUID(),
+    data: new Date().toISOString(),
+    itens: JSON.parse(JSON.stringify(carrinho)),
+    total: Math.round(total * 100) / 100,
+    pago: Math.round(pago * 100) / 100
+  };
+  try {
+    await addVenda(venda);
+    atualizaCarrinho();
+    carrinho = [];
+    atualizaCarrinho();
+    alert('Venda registrada com sucesso');
+  } catch (err) {
+    console.error(err);
+    alert('Erro ao salvar venda localmente');
+  }
+}
+
+function confirmarLimpar() {
+  if (carrinho.length === 0) return;
+  if (confirm('Tem certeza que deseja cancelar a venda atual?')) {
+    carrinho = [];
+    atualizaCarrinho();
+  }
+}
+
+/* --------------------------
+   Relatório / export
+   -------------------------- */
+async function verRelatorio() {
+  const hoje = (new Date()).toISOString().slice(0,10); // YYYY-MM-DD
+  const vendasHoje = await getVendasByISODate(hoje);
+  const totalDia = vendasHoje.reduce((s,v) => s + (v.total || 0), 0);
+  const ticket = vendasHoje.length ? (totalDia / vendasHoje.length) : 0;
+  alert(`RELATÓRIO ${hoje}\nVendas: ${vendasHoje.length}\nFaturado: ${CURRENCY_FMT.format(totalDia)} MT\nTicket Médio: ${CURRENCY_FMT.format(ticket)} MT`);
+}
+
+async function exportarVendas() {
+  const all = await getAllVendas();
+  const blob = new Blob([JSON.stringify(all, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `vendas-pos-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* --------------------------
+   Autenticação (offline com hash)
+   -------------------------- */
+const HASH_KEY = 'pos_senha_hash_v1';
+async function getStoredHash() {
+  return localStorage.getItem(HASH_KEY);
+}
+async function setStoredHash(hash) {
+  localStorage.setItem(HASH_KEY, hash);
+}
+async function verifyPIN(pin) {
+  const stored = await getStoredHash();
+  if (!stored) return false;
+  const h = await hashPIN(pin);
+  return safeEqual(h, stored);
+}
+async function ensureDefaultPIN() {
+  let stored = await getStoredHash();
+  if (!stored) {
+    const defaultHash = await hashPIN('1234');
+    await setStoredHash(defaultHash);
+  }
+}
+
+/* --------------------------
+   Login / UI wiring
+   -------------------------- */
+document.addEventListener('DOMContentLoaded', async () => {
+  await ensureDefaultPIN();
+  renderProdutos();
+  atualizaCarrinho();
+
+  document.getElementById('btnEntrar').addEventListener('click', async () => {
+    const pin = document.getElementById('senha').value || '';
+    if (pin.length < 4) return alert('PIN deve ter no mínimo 4 dígitos');
+    const ok = await verifyPIN(pin);
+    if (ok) {
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      document.getElementById('senha').value = '';
+      sessionStorage.setItem('logado','sim');
+      document.getElementById('status').textContent = 'Usuario autenticado (offline)';
+    } else {
+      alert('PIN incorreto');
+      document.getElementById('senha').value = '';
+    }
+  });
+
+  document.getElementById('btnTrocar').addEventListener('click', async () => {
+    const current = prompt('Digite o PIN atual:','');
+    if (current === null) return;
+    const ok = await verifyPIN(current);
+    if (!ok) return alert('PIN atual incorreto');
+    const nova = prompt('Digite o novo PIN (mínimo 4 dígitos):','');
+    if (nova === null) return;
+    if (nova.length < 4) return alert('PIN deve ter no mínimo 4 dígitos');
+    const novaHash = await hashPIN(nova);
+    await setStoredHash(novaHash);
+    alert('PIN alterado com sucesso');
+  });
+
+  if (sessionStorage.getItem('logado') === 'sim') {
+    document.getElementById('login').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+  }
+
+  document.getElementById('btnSair').addEventListener('click', () => {
+    sessionStorage.removeItem('logado');
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login').style.display = 'flex';
+    document.getElementById('senha').value = '';
+    document.getElementById('status').textContent = 'Offline PWA — dados locais';
+  });
+
+  document.getElementById('btnFinalizar').addEventListener('click', finalizarVendaFlow);
+  document.getElementById('btnLimpar').addEventListener('click', confirmarLimpar);
+  document.getElementById('btnRelatorio').addEventListener('click', verRelatorio);
+  document.getElementById('btnExport').addEventListener('click', exportarVendas);
+});
+
+/* --------------------------
+   Service Worker (versionado)
+   - Prefer file /sw-pos.js in production. Here we register a Blob-based SW for easy single-file deploy.
+   -------------------------- */
+if ('serviceWorker' in navigator) {
+  const SW_VERSION = 'pos-sw-v1';
+  const swCode = `
+    const CACHE_NAME = '${SW_VERSION}';
+    const PRECACHE = [
+      '/', '${location.pathname}', '${location.href}'
+    ];
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+    });
+    self.addEventListener('activate', e => {
+      e.waitUntil(clients.claim());
+    });
+    self.addEventListener('fetch', e => {
+      if (e.request.method !== 'GET') return;
+      e.respondWith(
+        caches.match(e.request).then(r => {
+          return r || fetch(e.request).then(resp => {
+            // runtime cache for GET responses (optional)
+            return caches.open(CACHE_NAME).then(cache => {
+              cache.put(e.request, resp.clone());
+              return resp;
+            });
+          }).catch(() => {
+            // fallback to cached index.html for navigation requests
+            if (e.request.mode === 'navigate') {
+              return caches.match('/');
+            }
+            return new Response('', {status:](#)`*
